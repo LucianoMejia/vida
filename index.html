@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Drenajes con dron y RTK</title>
+<style>
+
+/* VOICE exposición de clase que se toca: clara, segura, con juego, para 15 minutos y tres expositores
+   IDEA la libreta de campo del topógrafo sobre un lote recién llovido: cada escena es una lectura del terreno
+   PICTURE un lote visto desde el dron donde aparecen las tuberías al secarse el suelo, y el corte del terreno con el dron encima
+   COLOUR verde UNAL #06784F (de la presentación anterior), verde noche #033C27, menta #14C486, ámbar #FFB93E; papel verde muy claro
+   TYPE sistema Apple (SF Pro Display / Text), como Mi Pizarra
+   LAYOUT escenas a pantalla completa que se pasan de lado; vidrio esmerilado sobre el fondo; en móvil: título, imagen, controles */
+:root{
+  color-scheme:light dark;
+  --accent:#18A870;--strong:#0E8A5A;--deep:#055C3C;--mint:#3DDC9C;--amber:#FFB93E;
+  --font-ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --font-display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Inter","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  --ease-out:cubic-bezier(0.23,1,0.32,1);
+  --radius-lg:20px;--radius-md:12px;--radius-sm:9px;
+  --paper:light-dark(#ECF9F2,#05140D);
+  --panel:light-dark(#FFFFFF,#12201A);
+  --ink:light-dark(#1F2A24,#F2F6F3);
+  --ink-soft:light-dark(#56655D,#A6B5AD);
+  --ink-faint:light-dark(#728078,#8A998F);
+  --separator:light-dark(rgba(31,42,36,.14),rgba(150,175,160,.3));
+  --fill:light-dark(rgba(24,168,112,.09),rgba(61,220,156,.12));
+  --fill-strong:light-dark(rgba(24,168,112,.18),rgba(61,220,156,.22));
+  --material:light-dark(rgba(252,255,253,.66),rgba(18,32,26,.62));
+  --material-strong:light-dark(rgba(255,255,255,.84),rgba(28,44,37,.86));
+  --shadow-bar:light-dark(0 0 0 .5px rgba(0,0,0,.06),0 0 0 .5px rgba(255,255,255,.1)),0 8px 28px -10px rgba(0,0,0,.25);
+  --shadow-pop:light-dark(0 0 0 .5px rgba(0,0,0,.06),0 0 0 .5px rgba(255,255,255,.1)),0 18px 50px -14px rgba(0,0,0,.3);
+  --accent-text:light-dark(#0B7A50,#6BE6B5);
+  --accent-fill:light-dark(rgba(24,168,112,.15),rgba(61,220,156,.2));
+  --focus:rgba(20,196,134,.5);
+  --bad:light-dark(#C4321F,#FF7A66);
+  --q1:#E5484D;--q2:#2F6FD6;--q3:#D9A400;--q4:#3E8E2E;
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.5 var(--font-ui);letter-spacing:-.009em;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;overflow:hidden}
+img{max-width:100%;display:block}
+.bg{position:fixed;inset:0;z-index:0;pointer-events:none;background:
+ radial-gradient(60vmax 45vmax at 6% 0%,color-mix(in srgb,var(--mint) 34%,transparent),transparent 70%),
+ radial-gradient(55vmax 45vmax at 100% 100%,color-mix(in srgb,var(--accent) 30%,transparent),transparent 70%),
+ radial-gradient(36vmax 26vmax at 90% 6%,color-mix(in srgb,var(--amber) 16%,transparent),transparent 70%)}
+::selection{background:color-mix(in srgb,var(--accent) 28%,transparent)}
+:focus{outline:none}
+:focus-visible{outline:none;box-shadow:0 0 0 4px var(--focus)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+h1,h2,h3{font-family:var(--font-display);margin:0;letter-spacing:-.02em;line-height:1.05;text-wrap:balance}
+h1{font-size:clamp(34px,5.2vw,60px);font-weight:700}
+h2{font-size:clamp(28px,3.4vw,44px);font-weight:700}
+h3{font-size:19px;font-weight:600;letter-spacing:-.01em;line-height:1.2}
+p{margin:0}
+.lead{font-size:clamp(16px,1.5vw,19px);color:var(--ink-soft);max-width:62ch}
+.note{font-size:13px;line-height:1.4;color:var(--ink-soft)}
+.glass{background:var(--material);-webkit-backdrop-filter:saturate(180%) blur(22px);backdrop-filter:saturate(180%) blur(22px);border-radius:var(--radius-lg);box-shadow:var(--shadow-pop)}
+.card{padding:clamp(16px,2vw,24px)}
+.top{position:fixed;z-index:20;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));display:flex;justify-content:space-between;gap:10px;pointer-events:none}
+.bar{display:flex;align-items:center;gap:2px;padding:5px;background:var(--material);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-radius:var(--radius-md);box-shadow:var(--shadow-bar);pointer-events:auto}
+.brand{display:flex;align-items:center;gap:8px;padding:0 10px 0 4px;height:38px;font:600 14px/1 var(--font-ui);white-space:nowrap}
+.brand img{width:28px;height:28px;border-radius:7px;object-fit:cover;object-position:50% 30%}
+.brand small{font-weight:400;color:var(--ink-soft)}
+.sep{width:1px;height:24px;background:var(--separator);margin:0 4px;flex:none}
+.ib{width:38px;height:38px;display:grid;place-items:center;border-radius:var(--radius-sm);transition:background-color 160ms var(--ease-out),transform 160ms var(--ease-out)}
+.ib svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ib:active{transform:scale(.97)}
+.ib.on{color:var(--accent-text);background:var(--accent-fill)}
+.clock{font:600 14px/1 var(--font-ui);font-variant-numeric:tabular-nums;padding:0 8px;min-width:58px;text-align:center}
+.clock.warn{color:light-dark(#B36B00,var(--amber))}
+.clock.over{color:var(--bad)}
+.dock{position:fixed;z-index:20;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));max-width:calc(100vw - 24px)}
+.dots{display:flex;gap:2px;padding:0 4px;overflow-x:auto;scrollbar-width:none}
+.dot{flex:none;width:24px;height:38px;display:grid;place-items:center;border-radius:8px}
+.dot i{width:8px;height:8px;border-radius:4px;background:var(--fill-strong);transition:width 200ms var(--ease-out),background-color 160ms var(--ease-out)}
+.dot.on i{width:20px;background:var(--accent)}
+.dot.s1 i{box-shadow:inset 0 0 0 1px transparent}
+.pop{position:fixed;z-index:30;top:64px;right:12px;width:min(320px,calc(100vw - 24px));max-height:calc(100% - 140px);overflow-y:auto;padding:6px;background:var(--material-strong);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-radius:var(--radius-md);box-shadow:var(--shadow-pop);opacity:0;transform:translateY(-4px) scale(.98);transform-origin:top right;pointer-events:none;visibility:hidden;transition:opacity 180ms var(--ease-out),transform 180ms var(--ease-out),visibility 0s linear 180ms}
+.pop.show{opacity:1;transform:none;pointer-events:auto;visibility:visible;transition:opacity 180ms var(--ease-out),transform 180ms var(--ease-out),visibility 0s}
+.pop h4{margin:8px 10px 4px;font:600 11px/1 var(--font-ui);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-faint)}
+.item{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;text-align:left;font:400 14px/1.2 var(--font-ui);border-radius:8px;transition:background-color 120ms var(--ease-out)}
+.item b{font-weight:500;color:var(--ink-faint);font-variant-numeric:tabular-nums;width:1.6em}
+.item.on{color:var(--accent-text);background:var(--accent-fill);font-weight:500}
+.item:active{transform:scale(.98)}
+.deck{position:fixed;inset:0;z-index:1;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.deck::-webkit-scrollbar{display:none}
+.scene{flex:0 0 100%;height:100%;overflow-y:auto;scroll-snap-align:start;scroll-snap-stop:always;padding:78px max(16px,4vw,env(safe-area-inset-right)) 92px max(16px,4vw,env(safe-area-inset-left));display:flex}
+.wrap{width:100%;max-width:1240px;margin:auto;display:grid;gap:clamp(16px,2.2vw,26px)}
+.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(16px,2.4vw,32px);align-items:center}
+.split.r{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+.split.h{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.stackv{display:grid;gap:14px;align-content:start}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:99px;background:var(--accent-fill);color:var(--accent-text);font:600 13px/1.2 var(--font-ui);width:max-content;max-width:100%}
+.tag .who{color:var(--ink-soft);font-weight:500}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:var(--radius-sm);font:500 15px/1 var(--font-ui);background:var(--fill);transition:background-color 160ms var(--ease-out),transform 160ms var(--ease-out)}
+.btn.primary{background:var(--strong);color:#fff}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:flex;flex-wrap:wrap;gap:2px;background:var(--fill);border-radius:var(--radius-sm);padding:2px;width:max-content;max-width:100%}
+.seg button{font:500 13.5px/1 var(--font-ui);padding:10px 12px;border-radius:7px;color:var(--ink-soft);transition:background-color 160ms var(--ease-out),color 160ms var(--ease-out)}
+.seg button.on{background:var(--panel);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+@media (hover:hover) and (pointer:fine){
+ .ib:hover:not(.on){background:var(--fill)}
+ .item:hover:not(.on){background:var(--fill)}
+ .btn:hover{background:var(--fill-strong)}
+ .btn.primary:hover{background:color-mix(in srgb,var(--strong) 86%,#000)}
+ .tile:hover:not(:disabled){filter:brightness(1.06)}
+ .opt:hover:not(.on){background:var(--fill)}
+}
+.fig{position:relative;min-height:320px}
+.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px var(--font-ui);fill:var(--ink-soft)}
+.photo{border-radius:var(--radius-md);overflow:hidden;background:var(--fill)}
+.photo img{width:100%;height:auto}
+figure{margin:0;display:grid;gap:8px}
+figcaption{font-size:13px;color:var(--ink-soft);line-height:1.4}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:10px}
+.stat{padding:14px 16px;border-radius:var(--radius-md);background:var(--fill)}
+.stat b{display:block;font:700 clamp(26px,3vw,38px)/1.05 var(--font-display);letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--accent-text)}
+.stat span{font-size:13.5px;color:var(--ink-soft)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:12px;border-radius:6px;background:var(--track,var(--fill-strong))}
+input[type=range]::-moz-range-track{height:12px;border-radius:6px;background:var(--track,var(--fill-strong))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-8px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.3),0 0 0 .5px rgba(0,0,0,.1)}
+input[type=range]::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.ctl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;font-size:14px}
+.ctl b{font-variant-numeric:tabular-nums;white-space:nowrap;min-width:4.5em;text-align:right}
+.rain{--track:linear-gradient(90deg,#2f4a63,#6b5a3a 30%,#c9a66b 60%,#e8d3a4)}
+.switchrow{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}
+.switch{position:relative;width:46px;height:28px;flex:none}
+.switch input{opacity:0;width:0;height:0;position:absolute}
+.switch .sl{position:absolute;inset:0;border-radius:14px;background:var(--fill-strong);transition:background-color 200ms var(--ease-out)}
+.switch .sl::before{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:12px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.2);transition:transform 200ms var(--ease-out)}
+.switch input:checked+.sl{background:#34C759}
+.switch input:checked+.sl::before{transform:translateX(18px)}
+.switch input:focus-visible+.sl{box-shadow:0 0 0 4px var(--focus)}
+.verdict{padding:12px 14px;border-radius:var(--radius-md);background:var(--accent-fill);font-size:15px}
+.verdict b{color:var(--accent-text)}
+/* portada */
+.cover h1{font-size:clamp(30px,3.8vw,48px)}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px 22px;font-size:14px}
+.meta div{display:grid;gap:2px}
+.meta span{color:var(--ink-faint);font-size:13px}
+.scene-art{position:relative;overflow:hidden;min-height:min(56vh,480px)}
+.scene-art svg{position:absolute;inset:0;width:100%;height:100%}
+.drone{animation:fly 11s linear infinite}
+@keyframes fly{from{transform:translateX(-180px)}to{transform:translateX(1080px)}}
+/* métodos de detección */
+.methods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.mth{display:grid;gap:6px;align-content:start;padding:14px;border-radius:var(--radius-md);background:var(--material);box-shadow:var(--shadow-bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px)}
+.mth.best{background:var(--strong);color:#fff}
+.mth.best p{color:#E9F4EF}
+.mth svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mth p{font-size:14px;color:var(--ink-soft)}
+/* simulador */
+.hud{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--ink-soft)}
+.hud b{color:var(--ink);font-variant-numeric:tabular-nums}
+.big{font:700 clamp(40px,5vw,64px)/1 var(--font-display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.vs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.vs div{padding:14px;border-radius:var(--radius-md);background:var(--fill)}
+.vs b{display:block;font:700 26px/1.1 var(--font-display);white-space:nowrap}
+.vs span{font-size:13.5px;color:var(--ink-soft)}
+/* opciones georreferenciación */
+.opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.opt{display:grid;gap:2px;padding:12px;border-radius:var(--radius-md);text-align:left;background:var(--fill);transition:background-color 160ms var(--ease-out),transform 160ms var(--ease-out)}
+.opt:active{transform:scale(.98)}
+.opt b{font:700 18px/1.1 var(--font-display)}
+.opt span{font-size:12.5px;color:var(--ink-soft)}
+.opt.on{background:var(--strong);color:#fff}
+.opt.on span{color:#E9F4EF}
+/* pasos */
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;counter-reset:s;margin:0;padding:0;list-style:none}
+.steps li{display:grid;gap:4px;padding:12px 14px;border-radius:var(--radius-md);background:var(--fill);font-size:14px;color:var(--ink-soft)}
+.steps li b{color:var(--ink);font-size:15px}
+.steps li b::before{counter-increment:s;content:counter(s) ". ";color:var(--accent-text)}
+/* comparador */
+.cmp{position:relative;border-radius:var(--radius-md);overflow:hidden;aspect-ratio:800/528;background:#222;touch-action:pan-y}
+.cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cmp .top{position:absolute;inset:0;z-index:0;display:block;clip-path:inset(0 calc(100% - var(--x,50%)) 0 0)}
+.cmp .line{position:absolute;top:0;bottom:0;left:var(--x,50%);width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 8px rgba(0,0,0,.5);pointer-events:none}
+.cmp .knob{position:absolute;top:50%;left:var(--x,50%);width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.4);display:grid;place-items:center;pointer-events:none;color:#033C27}
+.cmp .knob svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cmp .lab{position:absolute;top:10px;padding:4px 9px;border-radius:99px;background:rgba(0,0,0,.6);color:#fff;font:600 12.5px/1.2 var(--font-ui)}
+.cmp input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+/* tarjetas revelables */
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.rc{display:grid;gap:8px;align-content:start;text-align:left;padding:16px 18px;border-radius:var(--radius-md);background:var(--material);box-shadow:var(--shadow-bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);transition:transform 160ms var(--ease-out)}
+.rc:active{transform:scale(.98)}
+.rc .n{font:700 34px/1 var(--font-display);color:var(--accent-text);letter-spacing:-.03em}
+.rc h3{font-size:17px}
+.rc .m{display:none;font-size:14px;color:var(--ink-soft)}
+.rc.open .m{display:block}
+.rc .hint{font-size:13px;color:var(--ink-faint)}
+.rc.open .hint{display:none}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.list li{display:flex;gap:10px;font-size:15px}
+.list li::before{content:"";flex:none;width:10px;height:10px;margin-top:7px;border-radius:3px;background:var(--li,var(--accent))}
+/* concurso */
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{display:flex;align-items:center;gap:12px;min-height:64px;padding:12px 16px;border-radius:var(--radius-md);color:#fff;font:600 clamp(15px,1.5vw,18px)/1.25 var(--font-ui);text-align:left;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18);transition:opacity 200ms var(--ease-out),transform 160ms var(--ease-out),filter 160ms}
+.tile:active:not(:disabled){transform:scale(.97)}
+.tile:disabled{cursor:default}
+.tile svg{width:26px;height:26px;flex:none;fill:#fff}
+.tile.t0{background:var(--q1)}.tile.t1{background:var(--q2)}.tile.t2{background:var(--q3)}.tile.t3{background:var(--q4)}
+.tile.dim{opacity:.28}
+.tile.right{box-shadow:inset 0 -4px 0 rgba(0,0,0,.18),0 0 0 3px var(--panel),0 0 0 6px #34C759}
+.tile .mk{margin-left:auto;font-size:22px;line-height:1}
+.qcard{display:grid;gap:18px;padding:clamp(18px,3vw,36px)}
+.qq{font:700 clamp(22px,2.8vw,34px)/1.15 var(--font-display);letter-spacing:-.02em;text-wrap:balance}
+.fb{min-height:1.6em;font-size:15px}
+.fb b.ok{color:var(--accent-text)}
+.fb b.no{color:var(--bad)}
+.qnum{display:flex;align-items:center;gap:12px}
+.ring{width:60px;height:60px;flex:none;position:relative}
+.ring svg{width:60px;height:60px;transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font:700 20px/1 var(--font-display);font-variant-numeric:tabular-nums}
+.podium{text-align:center;display:grid;gap:12px;justify-items:center;padding:24px}
+.score{font:700 clamp(56px,9vw,110px)/1 var(--font-display);letter-spacing:-.03em;color:var(--accent-text);font-variant-numeric:tabular-nums}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:40;overflow:hidden}
+.confetti i{position:absolute;top:-20px;width:10px;height:14px;border-radius:2px;animation:fall 1600ms var(--ease-out) forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(540deg);opacity:.2}}
+/* kit */
+.ksteps{display:grid;gap:8px;counter-reset:k;margin:0;padding:0;list-style:none}
+.ksteps li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;font-size:15px}
+.ksteps li::before{counter-increment:k;content:counter(k);width:26px;height:26px;border-radius:13px;background:var(--strong);color:#fff;display:grid;place-items:center;font:700 13px/1 var(--font-display)}
+.ql{display:grid;gap:6px;max-height:min(46vh,460px);overflow-y:auto;padding-right:4px}
+.qi{padding:10px 12px;border-radius:10px;background:var(--fill);font-size:14px}
+.qi b{display:block;font-weight:600;margin-bottom:3px}
+.qi span{color:var(--accent-text);font-weight:500}
+.plan{display:grid;gap:2px;font-size:14px}
+.plan a{display:grid;grid-template-columns:3.4em 6.6em minmax(0,1fr);gap:8px;padding:6px 8px;border-radius:8px;color:inherit;text-decoration:none}
+.plan a b{font-variant-numeric:tabular-nums;color:var(--accent-text)}
+.plan a i{font-style:normal;color:var(--ink-faint);white-space:nowrap}
+@media (hover:hover) and (pointer:fine){.plan a:hover{background:var(--fill)}}
+.refs{font-size:13.5px;color:var(--ink-soft);display:grid;gap:6px;margin:0;padding-left:1.1em;overflow-wrap:anywhere}
+.toast{position:fixed;z-index:50;left:50%;bottom:76px;transform:translate(-50%,8px);padding:10px 16px;border-radius:var(--radius-md);background:var(--material-strong);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:var(--shadow-pop);font-size:14px;opacity:0;pointer-events:none;transition:opacity 200ms var(--ease-out),transform 200ms var(--ease-out)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media (max-width:900px){
+ .split,.split.r,.split.h{grid-template-columns:minmax(0,1fr)}
+ .methods,.opts{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .brand small{display:none}
+}
+@media (max-width:600px){
+ .scene{padding-top:70px;padding-bottom:84px}
+ .fig{min-height:260px}
+ .tiles,.cards,.two,.steps{grid-template-columns:minmax(0,1fr)}
+ .tile{min-height:52px}
+ .brand span{display:none}
+ .dot{width:18px}
+ .dot.on i{width:14px}
+ .plan a{grid-template-columns:3.2em minmax(0,1fr)}
+ .plan a i{display:none}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}.drone{animation:none;transform:translateX(450px)}}
+
+/* nuevo */
+.unal{display:flex;align-items:center;gap:22px;padding:16px 26px 16px 20px;border-radius:var(--radius-lg);background:linear-gradient(135deg,#18A870,#0E8A5A);color:#fff;box-shadow:var(--shadow-bar);width:fit-content;max-width:100%}
+.unal img{width:clamp(84px,9vw,124px);height:auto;flex:none}
+.unal b{display:block;font:700 19px/1.2 var(--font-display)}
+.unal span{font-size:14.5px;opacity:.9}
+.names{display:flex;flex-wrap:wrap;gap:8px}
+.name{display:flex;align-items:center;gap:10px;padding:8px 14px 8px 8px;border-radius:99px;background:var(--material-strong);box-shadow:var(--shadow-bar);font-weight:600;font-size:15px}
+.name i{width:34px;height:34px;border-radius:17px;display:grid;place-items:center;background:var(--accent);color:#fff;font:700 14px/1 var(--font-display);font-style:normal}
+.notes{position:fixed;z-index:25;left:50%;bottom:72px;transform:translate(-50%,8px);width:min(760px,calc(100vw - 24px));max-height:38vh;overflow-y:auto;padding:14px 18px;border-radius:var(--radius-lg);background:var(--material-strong);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:var(--shadow-pop);font-size:15px;opacity:0;visibility:hidden;pointer-events:none;transition:opacity 200ms var(--ease-out),transform 200ms var(--ease-out),visibility 0s linear 200ms}
+.notes.show{opacity:1;transform:translate(-50%,0);visibility:visible;pointer-events:auto;transition:opacity 200ms var(--ease-out),transform 200ms var(--ease-out),visibility 0s}
+.notes b{color:var(--accent-text)}
+.vote{position:relative;text-align:left;cursor:pointer;transition:transform 160ms var(--ease-out)}
+.vote:active{transform:scale(.98)}
+.vote .vb{height:8px;border-radius:4px;background:var(--fill-strong);overflow:hidden;margin-top:4px}
+.vote .vb i{display:block;height:100%;width:0;background:var(--accent);transition:width 220ms var(--ease-out)}
+.mth.best .vb{background:rgba(255,255,255,.25)}
+.mth.best .vb i{background:#fff}
+.vote .vc{font:600 13px/1 var(--font-ui);font-variant-numeric:tabular-nums;color:var(--ink-faint)}
+.mth.best .vc{color:#E9F4EF}
+.hs{cursor:pointer}
+.hs circle.r{fill:var(--strong);stroke:#fff;stroke-width:2.5}
+.hs.on circle.r{fill:var(--amber);stroke:#055C3C}
+.hs text{font:700 13px var(--font-display);fill:#fff;pointer-events:none}
+.hs.on text{fill:#055C3C}
+.partinfo{display:grid;gap:6px}
+.partinfo .spec{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:.5px solid var(--separator);font-size:14px}
+.partinfo .spec b{font-variant-numeric:tabular-nums;text-align:right}
+.zoom{position:relative;overflow:hidden;border-radius:var(--radius-md);aspect-ratio:697/592;background:#ddd}
+.zoom img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform 900ms cubic-bezier(0.65,0,0.35,1);transform-origin:15.8% 34.3%}
+.zoom.in img{transform:scale(3.2)}
+.zoom .pin{position:absolute;left:15.8%;top:34.3%;transform:translate(-50%,-50%);padding:6px 10px;border-radius:99px;background:rgba(5,92,60,.9);color:#fff;font:600 13px/1.2 var(--font-ui);white-space:nowrap;opacity:0;transition:opacity 300ms var(--ease-out) 600ms;margin-top:-34px}
+.zoom.in .pin{opacity:1}
+.pinbox{display:grid;gap:8px;justify-items:center;padding:clamp(16px,3vw,28px) clamp(20px,5vw,48px);width:min(720px,100%)}
+.pin{width:100%;border:0;background:transparent;color:var(--ink);text-align:center;font:800 clamp(52px,9vw,118px)/1 var(--font-display);letter-spacing:.02em;font-variant-numeric:tabular-nums;padding:8px 0;border-radius:var(--radius-md);transition:background-color 160ms var(--ease-out)}
+.pin::placeholder{color:var(--fill-strong)}
+.pin:focus{background:var(--fill);box-shadow:0 0 0 4px var(--focus)}
+.steps3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:min(720px,100%)}
+.steps3 div{display:grid;gap:6px;justify-items:center;padding:14px;border-radius:var(--radius-md);background:var(--material);box-shadow:var(--shadow-bar);font-size:15px;font-weight:500}
+.steps3 b{width:32px;height:32px;border-radius:16px;display:grid;place-items:center;background:var(--strong);color:#fff;font:700 15px/1 var(--font-display)}
+@media (max-width:760px){.steps3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="ebee" viewBox="-120 -50 240 100" overflow="visible">
+   <ellipse cx="0" cy="30" rx="24" ry="4" fill="rgba(40,50,46,.28)"/>
+   <path d="M0 -14 L-106 8 Q-114 10 -112 16 L-104 22 L-16 20 Q0 26 16 20 L104 22 L112 16 Q114 10 106 8 Z" fill="#F4F7F5" stroke="#7F8C86" stroke-width="1.5" stroke-linejoin="round"/>
+   <path d="M-90 13 L-18 6 M90 13 L18 6" stroke="#C9D2CD" stroke-width="1.2"/>
+   <path d="M-106 8 Q-114 10 -112 16 L-104 22 L-96 21 L-99 9 Z M106 8 Q114 10 112 16 L104 22 L96 21 L99 9 Z" fill="#2B3330"/>
+   <path d="M0 -44 C12 -42 15 -12 14 22 L-14 22 C-15 -12 -12 -42 0 -44 Z" fill="#2B3330"/>
+   <ellipse cx="0" cy="-26" rx="5.5" ry="10" fill="#56625C"/>
+   <circle cx="0" cy="-6" r="4" fill="#FFB93E"/>
+   <circle cx="0" cy="8" r="5" fill="#0E1412" stroke="#7F8C86" stroke-width="1.2"/>
+   <ellipse cx="0" cy="28" rx="22" ry="3" fill="rgba(43,51,48,.25)"/>
+   <path d="M-20 28 L20 28" stroke="#2B3330" stroke-width="2.6" stroke-linecap="round"/>
+   <circle cx="0" cy="28" r="3" fill="#2B3330"/>
+  </symbol>
+  <symbol id="cors" viewBox="-30 -80 60 100" overflow="visible">
+   <path d="M-16 18 L0 -40 L16 18 M-9 -6 L9 -6" stroke="#2B3330" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+   <rect x="-2" y="-58" width="4" height="20" fill="#2B3330"/>
+   <ellipse cx="0" cy="-58" rx="16" ry="4.5" fill="#E9EFEC" stroke="#2B3330" stroke-width="2"/>
+   <path d="M-9 -60 Q0 -74 9 -60 Z" fill="#FFB93E" stroke="#2B3330" stroke-width="1.6"/>
+   <rect x="6" y="2" width="14" height="14" rx="2" fill="#CDD6D1" stroke="#2B3330" stroke-width="1.6"/>
+  </symbol>
+ </defs>
+</svg>
+
+<header class="top">
+  <div class="bar"><div class="brand"><img src="img/escudo.jpg" alt="Escudo UNAL"><span>Drenajes con dron y RTK <small>· VIDA · Sede Palmira</small></span></div></div>
+  <div class="bar">
+    <span class="clock" id="clock" title="Tiempo de exposición (meta 15 min)">00:00</span>
+    <button class="ib" id="clockBtn" aria-label="Iniciar o pausar el cronómetro"><svg viewBox="0 0 24 24" id="clockIco"><path d="M7 5v14l11-7z"/></svg></button>
+    <button class="ib" id="clockReset" aria-label="Reiniciar cronómetro"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+    <span class="sep"></span>
+    <button class="ib" id="notesBtn" aria-label="Notas del expositor (tecla N)" title="Notas del expositor (N)"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6M9 17h3"/></svg></button>
+    <button class="ib" id="fsBtn" aria-label="Pantalla completa"><svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
+    <button class="ib" id="menuBtn" aria-label="Índice de escenas"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+  </div>
+</header>
+<nav class="pop" id="menu" aria-label="Escenas"></nav>
+<aside class="notes" id="notes" aria-live="polite"></aside>
+
+<main class="deck" id="deck">
+
+<section class="scene" id="inicio" data-t="Portada" data-p="Portada">
+ <div class="wrap split cover">
+  <div class="stackv">
+   <div class="unal"><img src="img/logo-unal.png" alt="Logo de la Universidad Nacional de Colombia"><div><b>Facultad de Ingeniería y Administración</b><span>Departamento de Ingeniería · Sede Palmira</span></div></div>
+   <h1>Encontrar tuberías enterradas desde el aire, con precisión de centímetros</h1>
+   <p class="lead">Freeland et al. (2019). Inspección de tuberías de drenaje agrícola con un dron y posicionamiento cinemático en tiempo real (RTK). <i>Computers and Electronics in Agriculture</i>, 165.</p>
+   <div class="names"><span class="name"><i>JL</i>José Luciano Mejía Arias</span><span class="name"><i>JC</i>Julián Camilo Plaza Soto</span></div>
+   <p class="note" style="font-size:14px">Curso VIDA · Prof. Enrique Alejandro Torres Prieto</p>
+   <div class="row"><button class="btn primary" data-go="1">Empezar <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><span class="note">Flechas para avanzar · N para notas.</span></div>
+  </div>
+  <div class="glass scene-art" aria-hidden="true"><svg id="hero" viewBox="0 0 900 540" preserveAspectRatio="xMidYMid slice"></svg></div>
+ </div>
+</section>
+
+<section class="scene" id="reto" data-t="¿Dónde están las tuberías?" data-p="Introducción · José Luciano">
+ <div class="wrap split r">
+  <div class="glass card stackv">
+   <div class="fig" style="min-height:min(52vh,440px)"><canvas id="field" role="img" aria-label="Lote visto desde el dron después de una lluvia"></canvas></div>
+   <div class="ctl"><span>Días después de la lluvia</span><input type="range" class="rain" id="days" min="0" max="6" step="0.25" value="0" aria-label="Días después de la lluvia"><b id="daysV">0 días</b></div>
+   <div class="row" style="justify-content:space-between">
+    <div class="seg" id="cam"><button class="on" data-v="vis">Cámara visible</button><button data-v="tir">Cámara térmica</button></div>
+    <label class="switchrow"><span class="switch"><input type="checkbox" id="till"><span class="sl"></span></span>Huellas de labranza</label>
+    <label class="switchrow"><span class="switch"><input type="checkbox" id="showP"><span class="sl"></span></span>Mostrar tuberías</label>
+   </div>
+  </div>
+  <div class="stackv">
+   <span class="tag">Reto para el público</span>
+   <h2>Llovió fuerte. ¿Dónde están las tuberías?</h2>
+   <p class="lead">Muevan los días y pidan al público que señale las líneas. Encima de la tubería el suelo drena y se seca antes, así que se ve más claro; entre tuberías sigue húmedo y oscuro.</p>
+   <div class="verdict" id="fieldV"></div>
+   <p class="note">Simulación ilustrativa: laterales norte–sur cada ≈15 m, como en la zona 1 del estudio.</p>
+  </div>
+ </div>
+</section>
+
+<section class="scene" id="importancia" data-t="¿Por qué importa el drenaje?" data-p="Introducción · José Luciano">
+ <div class="wrap split">
+  <div class="stackv">
+   <span class="tag">Introducción <span class="who">· José Luciano</span></span>
+   <h2>Millones de hectáreas dependen de tuberías que ya nadie sabe dónde están</h2>
+   <div class="stats">
+    <div class="stat"><b>218.000</b><span>granjas de EE. UU. con drenaje subterráneo (censo 2012)</span></div>
+    <div class="stat"><b>19,7 M ha</b><span>drenadas artificialmente</span></div>
+   </div>
+   <ul class="list">
+    <li><span>Baja el nivel freático, reduce la erosión y sube el rendimiento.</span></li>
+    <li><span>Desde los años 60 se instala tubería corrugada de polietileno (CPT).</span></li>
+    <li><span>Con los años, los propietarios pierden los planos de la red.</span></li>
+   </ul>
+  </div>
+  <div class="glass card stackv">
+   <div class="seg" id="impSeg"><button class="on" data-v="sin">Sin drenaje</button><button data-v="con">Con drenaje</button><button data-v="map">Mapa de EE. UU.</button></div>
+   <div class="fig" id="profWrap" style="min-height:min(44vh,380px)"><svg id="prof" role="img" aria-label="Perfil del suelo con y sin drenaje"></svg></div>
+   <figure id="impMap" hidden><div class="photo"><img src="img/fig2.jpg" alt="Mapa del porcentaje de tierra agrícola drenada por condado en EE. UU."></div><figcaption>Porcentaje de tierra agrícola drenada por condado: se concentra en el Medio Oeste. Fuente: Freeland et al. (2019), Fig. 2.</figcaption></figure>
+   <p class="note" id="impV"></p>
+  </div>
+ </div>
+</section>
+
+<section class="scene" id="deteccion" data-t="¿Cómo se localizan hoy?" data-p="Introducción · José Luciano">
+ <div class="wrap">
+  <div class="head"><div class="stackv" style="gap:8px"><span class="tag">Introducción <span class="who">· José Luciano</span></span><h2>Cuatro formas de buscar una tubería, y solo una cubre todo el lote</h2></div><button class="btn" id="voteR">Reiniciar votos</button></div>
+  <p class="lead">Votación rápida: ¿cuál usarían ustedes en una finca de 28 ha? Toquen la tarjeta por cada mano levantada.</p>
+  <div class="methods" id="methods">
+   <button class="mth vote"><svg viewBox="0 0 24 24"><path d="M14 4l6 6M4 20l9-9M15 3l6 6-3 3-6-6z"/></svg><h3>Excavación</h3><p>Costosa y daña la red que se quiere reparar.</p><div class="vb"><i></i></div><span class="vc">0 votos</span></button>
+   <button class="mth vote"><svg viewBox="0 0 24 24"><path d="M12 2v14M8 12l4 4 4-4M5 21h14"/></svg><h3>Sondas manuales</h3><p>Lentas en áreas grandes.</p><div class="vb"><i></i></div><span class="vc">0 votos</span></button>
+   <button class="mth vote"><svg viewBox="0 0 24 24"><path d="M3 18h18M6 18V9h12v9M9 9V6h6v3"/><path d="M8 13h8"/></svg><h3>Georradar (GPR)</h3><p>Útil solo en áreas pequeñas.</p><div class="vb"><i></i></div><span class="vc">0 votos</span></button>
+   <button class="mth best vote"><svg viewBox="0 0 24 24"><path d="M2 12l10-3 10 3-10 2z"/><path d="M12 14v4"/></svg><h3>Desde el aire</h3><p>Grandes áreas a menor costo, si se vuela en el momento justo.</p><div class="vb"><i></i></div><span class="vc">0 votos</span></button>
+  </div>
+  <figure class="glass card"><div class="photo"><img src="img/fig3.jpg" alt="Fotos aéreas de tres condados de Ohio donde se ven las líneas de drenaje"></div><figcaption>Fotos aéreas de tres condados de Ohio: líneas claras sobre las tuberías (suelo seco) y oscuras entre ellas (suelo húmedo). Fuente: Freeland et al. (2019), Fig. 3.</figcaption></figure>
+ </div>
+</section>
+
+<section class="scene" id="objetivo" data-t="Objetivo: WAAS contra RTK" data-p="Introducción · José Luciano">
+ <div class="wrap split">
+  <div class="stackv">
+   <span class="tag">Objetivo del estudio <span class="who">· José Luciano</span></span>
+   <h2>Ver la tubería no basta: hay que poder excavar justo encima</h2>
+   <p class="lead">El objetivo fue comparar el GPS WAAS y el RTK en un dron para mapear drenes, y probar una cámara térmica compacta.</p>
+   <div class="vs"><div><b>&lt; 3 m</b><span>GPS WAAS: el estándar del piloto automático</span></div><div><b>1,5 cm + 2 ppm</b><span>RTK: correcciones en tiempo real desde una base o red CORS</span></div></div>
+   <p class="note">Supuestos del simulador: tubería de 10 cm, hueco de 30 cm de ancho, error WAAS &lt; 3 m el 95 % del tiempo y RTK ≈ 3 cm, como logró el estudio.</p>
+  </div>
+  <div class="glass card stackv">
+   <div class="row" style="justify-content:space-between"><div class="seg" id="gps"><button class="on" data-v="waas">GPS WAAS</button><button data-v="rtk">RTK</button></div><div class="hud"><span>Aciertos <b id="hit">0</b> de <b id="tries">0</b></span></div></div>
+   <div class="fig" style="min-height:min(42vh,360px)"><svg id="dig" role="img" aria-label="Lote de 8 por 8 metros con una tubería y los huecos excavados"></svg></div>
+   <div class="row"><button class="btn primary" id="dig1">Excavar 1 vez</button><button class="btn" id="dig10">Excavar 10 veces</button><button class="btn" id="digR">Borrar</button></div>
+   <p class="fb" id="digV">Elijan un sistema y excaven donde el mapa dice que está la tubería.</p>
+  </div>
+ </div>
+</section>
+
+<section class="scene" id="sitio" data-t="Sitio de prueba" data-p="Materiales y métodos · Julián Camilo">
+ <div class="wrap split r">
+  <figure class="glass card"><div class="photo"><img src="img/fig6.jpg" alt="Imagen aérea del sitio con las zonas 1 y 2 y mapa del contratista"></div><figcaption>(a) Imagen aérea del sitio con las zonas 1 y 2; (b) mapa del contratista de la zona 2. Fuente: Freeland et al. (2019), Fig. 6.</figcaption></figure>
+  <div class="stackv">
+   <span class="tag">Materiales y métodos <span class="who">· Julián Camilo</span></span>
+   <h2>Una finca de 28 ha en Mount Gilead, Ohio</h2>
+   <p class="lead">Franco limoso, pendiente de 0 a 12 % y 10 m de desnivel.</p>
+   <div class="two">
+    <div class="stat"><b>Zona 1 · 6 ha</b><span>CPT de 1986, laterales N–S cada ≈15 m y tejas de arcilla antiguas. Sin mapa.</span></div>
+    <div class="stat"><b>Zona 2 · 12 ha</b><span>Instalada en 2008, con mapa del contratista: sirve para validar el método.</span></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="scene" id="equipo" data-t="Arma el eBee Plus" data-p="Materiales y métodos · Julián Camilo">
+ <div class="wrap split r">
+  <div class="glass card stackv">
+   <div class="row" style="justify-content:space-between"><h3>Toquen cada parte del dron</h3><div class="seg" id="payload"><button class="on" data-v="soda">Cámara S.O.D.A.</button><button data-v="tir">Cámara thermoMAP</button></div></div>
+   <div class="fig" style="min-height:min(44vh,380px)"><svg id="ebeeFig" role="img" aria-label="Dron eBee Plus visto desde arriba con sus partes"></svg></div>
+  </div>
+  <div class="stackv">
+   <span class="tag">Materiales y métodos <span class="who">· Julián Camilo</span></span>
+   <h2 id="partT"></h2>
+   <div class="partinfo" id="partI"></div>
+   <figure><div class="photo" style="max-width:380px"><img src="img/fig7.jpg" alt="Dron eBee Plus en el lote de prueba"></div><figcaption>El eBee Plus en el lote de prueba. Fuente: Freeland et al. (2019), Fig. 7.</figcaption></figure>
+  </div>
+ </div>
+</section>
+
+<section class="scene" id="georref" data-t="Cómo se ubican las imágenes" data-p="Materiales y métodos · Julián Camilo">
+ <div class="wrap">
+  <div class="stackv" style="gap:8px"><span class="tag">Materiales y métodos <span class="who">· Julián Camilo</span></span><h2>Cuatro formas de ubicar cada foto en el mapa</h2></div>
+  <div class="opts" id="opts"></div>
+  <div class="split h" style="align-items:start">
+   <div class="glass card stackv"><h3 id="optT"></h3><p id="optD" style="font-size:15px"></p></div>
+   <div class="glass card stackv"><h3>Cómo llegó la corrección RTK al dron</h3><div class="fig" style="min-height:230px"><svg id="flow" role="img" aria-label="Red CORS, servidor NTRIP, portátil y dron"></svg></div><p class="note">Un portátil en el campo se conectó por internet celular a la red CORS del Departamento de Transporte de Ohio, que crea una base virtual; el dron recibe las correcciones por radio.</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="scene" id="vuelo" data-t="Plan de vuelo" data-p="Materiales y métodos · Julián Camilo">
+ <div class="wrap split r">
+  <div class="glass card stackv">
+   <div class="fig" style="min-height:min(44vh,380px)"><svg id="plan" role="img" aria-label="Patrón de vuelo sobre el lote"></svg></div>
+   <div class="ctl"><span>Solape lateral</span><input type="range" id="side" min="50" max="85" step="5" value="70" aria-label="Solape lateral"><b id="sideV">70 %</b></div>
+   <div class="ctl"><span>Solape frontal</span><input type="range" id="front" min="60" max="90" step="5" value="85" aria-label="Solape frontal"><b id="frontV">85 %</b></div>
+   <div class="row" style="justify-content:space-between"><button class="btn primary" id="flyBtn"><svg viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></svg>Volar la misión</button><p class="note" id="planV" style="flex:1;min-width:14em"></p></div>
+  </div>
+  <div class="stackv">
+   <span class="tag">Materiales y métodos <span class="who">· Julián Camilo</span></span>
+   <h2>Volar a 120 m, con fotos que se pisan</h2>
+   <ol class="steps">
+    <li><b>Planificar</b>Plan precargado en eMotion 3.</li>
+    <li><b>Volar a 120 m</b>Justo bajo el límite FAA de 121,92 m; diciembre de 2017.</li>
+    <li><b>Solapar</b>85 % frontal y 70 % lateral, como recomienda Pix4D.</li>
+    <li><b>Dos vuelos</b>Primero S.O.D.A. con RTK; luego thermoMAP.</li>
+    <li><b>Procesar</b>Ortomosaico, MDS y MDT en Pix4D; análisis en ArcMap.</li>
+    <li><b>Validar</b>Contra el LiDAR estatal de 2006 (±0,30 m vertical).</li>
+   </ol>
+  </div>
+ </div>
+</section>
+
+<section class="scene" id="productos" data-t="Productos fotogramétricos" data-p="Resultados · José Luciano">
+ <div class="wrap split r" style="align-items:start">
+  <div class="glass card stackv">
+   <div class="cmp" data-cmp style="aspect-ratio:740/635"><img src="img/fig8b.jpg" alt="Modelo digital de superficie del sitio"><div class="top"><img src="img/fig8a.jpg" alt="Ortomosaico del sitio"></div><span class="lab" style="left:10px">Ortomosaico</span><span class="lab" style="right:10px">MDS (elevación)</span><div class="line"></div><div class="knob"><svg viewBox="0 0 24 24"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6"/></svg></div><input type="range" min="0" max="100" value="50" aria-label="Comparar ortomosaico y MDS"></div>
+   <p class="note">Arrastren la línea: a la izquierda la foto corregida, a la derecha la elevación (azul bajo, rojo alto). Fuente: Freeland et al. (2019), Fig. 8.</p>
+  </div>
+  <div class="stackv">
+   <span class="tag">Resultados <span class="who">· José Luciano</span></span>
+   <h2>Un modelo del terreno comparable al LiDAR, sin puntos de control</h2>
+   <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="stat"><b>3 cm</b><span>precisión horizontal con RTK</span></div><div class="stat"><b>5 cm</b><span>precisión vertical con RTK</span></div><div class="stat"><b>±30 cm</b><span>precisión vertical del LiDAR de referencia</span></div></div>
+   <ul class="list"><li><span><b>Ortomosaico:</b> la foto 2D corregida; se ven hasta los residuos de cosecha.</span></li><li><span><b>MDS:</b> el terreno y todo lo que hay encima, en 3D.</span></li><li><span><b>MDT:</b> el MDS suavizado; de ahí salen las curvas de nivel.</span></li></ul>
+   <div class="verdict"><b>Dentro del lote, las curvas de nivel del dron y del LiDAR no se cruzan.</b> Solo difieren afuera, por edificios, pendientes y árboles sin hojas.</div>
+  </div>
+ </div>
+</section>
+
+<section class="scene" id="comparar" data-t="RTK contra WAAS" data-p="Resultados · José Luciano">
+ <div class="wrap split r">
+  <div class="glass card stackv">
+   <div class="cmp" data-cmp><img src="img/fig11b.jpg" alt="Imagen térmica georreferenciada con GPS WAAS"><div class="top"><img src="img/fig11a.jpg" alt="Ortomosaico georreferenciado con RTK"></div><span class="lab" style="left:10px">RTK · visible</span><span class="lab" style="right:10px">WAAS · térmica</span><div class="line"></div><div class="knob"><svg viewBox="0 0 24 24"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6"/></svg></div><input type="range" min="0" max="100" value="50" aria-label="Comparar RTK y WAAS"></div>
+   <p class="note">Arrastren la línea. Los círculos marcan el faro derecho de 4 vehículos según la posición RTK. Fuente: Freeland et al. (2019), Fig. 11.</p>
+  </div>
+  <div class="stackv">
+   <span class="tag">Resultados <span class="who">· José Luciano</span></span>
+   <h2>Con WAAS, los carros aparecen 6,2 m más al sur</h2>
+   <div class="vs"><div><b>6,2 m</b><span>desplazamiento de la térmica con GPS WAAS</span></div><div><b>≈ 3 cm</b><span>error del ortomosaico con RTK, sin puntos de control</span></div></div>
+   <p class="lead">Una tubería mide unos centímetros de ancho. Con 6 m de error es imposible excavar en el punto correcto; con RTK sí se puede volver a encontrarla en el campo.</p>
+  </div>
+ </div>
+</section>
+
+<section class="scene" id="diagnostico" data-t="Diagnóstico de la red" data-p="Resultados · José Luciano">
+ <div class="wrap">
+  <div class="head"><div class="stackv" style="gap:8px"><span class="tag">Resultados <span class="who">· José Luciano</span></span><h2 id="dxT"></h2></div><div class="seg" id="dxSeg"><button class="on" data-i="0">Térmica de las zonas</button><button data-i="1">Buscar el reventón</button></div></div>
+  <div class="split r" style="align-items:start">
+   <div class="glass card stackv">
+    <figure id="dx0"><div class="photo"><img src="img/fig10.jpg" alt="Imagen térmica con curvas de nivel y ortomosaico con el mapa de la zona 2"></div><figcaption>(a) Térmica con curvas de nivel del dron; (b) ortomosaico con el mapa de instalación de la zona 2. Fuente: Freeland et al. (2019), Fig. 10.</figcaption></figure>
+    <div id="dx1" hidden class="stackv">
+     <div class="zoom" id="zoom"><img id="zImg" src="img/fig12a.jpg" alt="Mapa de la zona 2 con la coordenada del reventón"><span class="pin">40,6078° N · 82,6760° O</span></div>
+     <div class="row"><button class="btn primary" id="zGo">Ir a la coordenada RTK</button><button class="btn" id="zField">Ver el reventón en campo</button><button class="btn" id="zBack">Volver al mapa</button></div>
+     <p class="note" id="zCap">Mapa de instalación de la zona 2 sobre el ortomosaico. Fuente: Freeland et al. (2019), Fig. 12a.</p>
+    </div>
+   </div>
+   <div class="glass card stackv"><ul class="list" id="dxL"></ul><div class="verdict"><b>La clave es la coordenada RTK:</b> con ella la falla se ubica en el campo y se repara sin excavaciones exploratorias.</div></div>
+  </div>
+ </div>
+</section>
+
+<section class="scene" id="conclusiones" data-t="Conclusiones" data-p="Conclusiones · Julián Camilo">
+ <div class="wrap">
+  <div class="head"><div class="stackv" style="gap:8px"><span class="tag">Conclusiones <span class="who">· Julián Camilo</span></span><h2>Dron más RTK: el mapa que sí sirve para excavar</h2></div><button class="btn" id="ccAll">Revelar todo</button></div>
+  <div class="cards" id="cc"></div>
+  <p class="note">Toquen cada tarjeta para revelar la explicación. La tecnología no reemplaza la verificación en campo: para replantear la tubería también hace falta un equipo RTK de topografía en tierra.</p>
+ </div>
+</section>
+
+<section class="scene" id="limites" data-t="Limitaciones y Valle del Cauca" data-p="Conclusiones · Julián Camilo">
+ <div class="wrap">
+  <div class="stackv" style="gap:8px"><span class="tag">Discusión del grupo <span class="who">· Julián Camilo</span></span><h2>Lo que falta resolver y qué pasa en el Valle</h2></div>
+  <div class="split h" style="align-items:start">
+   <div class="glass card stackv"><h3>Limitaciones</h3><ul class="list" style="--li:var(--amber)">
+    <li><span>Ventana corta: hay que volar 1 a 3 días después de una lluvia fuerte.</span></li>
+    <li><span>Los residuos de cosecha y la labranza en líneas pueden confundir los patrones.</span></li>
+    <li><span>El RTK es más costoso y exige un enlace de datos estable.</span></li>
+    <li><span>Es un estudio de caso en un solo sitio de Ohio.</span></li></ul></div>
+   <div class="glass card stackv"><h3>¿Y en el Valle del Cauca?</h3>
+   <div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="stat"><b>≈15.000 ha</b><span>con drenaje entubado</span></div><div class="stat"><b>≈8 %</b><span>de las ≈185.000 ha de caña</span></div></div>
+   <ul class="list">
+    <li><span>El drenaje subterráneo es <b>poco común</b>: predominan las zanjas y canales superficiales.</span></li>
+    <li><span>Los tubos van a 1,8–2 m y cada 80–120 m (en Ohio, cada ≈15 m), así que las líneas serían más difíciles de ver.</span></li>
+    <li><span>Muchas de esas redes no han sido efectivas por capas impermeables: el método serviría para revisar si funcionan.</span></li>
+    <li><span>Es la base de nuestra idea de emprendimiento.</span></li></ul>
+   <p class="note">Fuente: Cruz, R. (1995). Drenajes. En <i>El cultivo de la caña en la zona azucarera de Colombia</i>, Cenicaña, pp. 211–233. No encontramos una cifra más reciente.</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="scene" id="kahoot" data-t="Kahoot" data-p="Cierre">
+ <div class="wrap" style="max-width:980px;justify-items:center;text-align:center">
+  <span class="tag">Concurso final en Kahoot</span>
+  <h2>Saquen el celular y entren a <span style="color:var(--accent-text)">kahoot.it</span></h2>
+  <div class="glass pinbox">
+   <span class="note" style="font-size:15px">PIN del juego</span>
+   <input id="pin" class="pin" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="12" value="0873 1692" placeholder="· · · · · ·" aria-label="PIN del juego de Kahoot">
+   <p class="note" id="pinNote">Escriban aquí el PIN que les da Kahoot al iniciar el juego. Toquen el número para cambiarlo.</p>
+  </div>
+  <div class="steps3"><div><b>1</b>Abran kahoot.it</div><div><b>2</b>Escriban el PIN</div><div><b>3</b>Pongan su nombre y jueguen</div></div>
+ </div>
+</section>
+
+<section class="scene" id="gracias" data-t="Preguntas y referencias" data-p="Cierre">
+ <div class="wrap split">
+  <div class="stackv"><h1>¿Preguntas?</h1>
+   <div class="row"><button class="btn" data-go="4">Volver al simulador</button><button class="btn" data-go="10">Volver a RTK contra WAAS</button></div></div>
+  <div class="glass card stackv"><h3>Referencias</h3>
+   <ul class="refs">
+    <li>Freeland, R., Allred, B., Eash, N., Martínez, L. y Wishart, D. (2019). Agricultural drainage tile surveying using an unmanned aircraft vehicle paired with Real-Time Kinematic positioning — A case study. <i>Computers and Electronics in Agriculture</i>, 165, 104946. https://doi.org/10.1016/j.compag.2019.104946</li>
+    <li>Allred, B., Eash, N., Freeland, R., Martínez, L. y Wishart, D. (2018). Effective and efficient agricultural drainage pipe mapping with UAS thermal infrared imagery: A case study. <i>Agricultural Water Management</i>, 197, 132–137. https://doi.org/10.1016/j.agwat.2017.11.011</li>
+    <li>USDA-NASS. (2012). Census of Agriculture.</li>
+    <li>Cruz, R. (1995). Drenajes. En <i>El cultivo de la caña en la zona azucarera de Colombia</i> (pp. 211–233). Cenicaña.</li>
+   </ul></div>
+ </div>
+</section>
+</main>
+
+<div class="dock"><div class="bar">
+ <button class="ib" id="prev" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+ <div class="dots" id="dots"></div>
+ <button class="ib" id="next" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+const fmt=(x,d=0)=>x.toLocaleString('es-CO',{minimumFractionDigits:d,maximumFractionDigits:d});
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2200)};
+function watch(el,fn){const ro=new ResizeObserver(fn);ro.observe(el);return ro}
+let seed=1;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const gauss=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+
+/* notas del expositor (de la presentación anterior) */
+const NOTES={
+ inicio:['José Luciano','Presentar al grupo y el artículo: revista Computers and Electronics in Agriculture (Elsevier), autores del USDA-ARS, la Universidad de Tennessee y Central State University. La exposición sigue la estructura del artículo: José Luciano abre con la introducción y presenta los resultados; Julián Camilo explica los métodos y cierra con las conclusiones.'],
+ reto:['José Luciano','Mover el deslizador despacio. Preguntar al público dónde creen que están las tuberías antes de activar “Mostrar tuberías”. Mostrar que a los 0 días no se ve nada y después de 4 días tampoco: la ventana es de 1 a 3 días.'],
+ importancia:['José Luciano','El drenaje enterrado se usa desde los egipcios; desde los años 60 se instala tubería corrugada de polietileno (CPT). Se concentra en el Medio Oeste (Illinois, Iowa, Minnesota, Ohio, Indiana). Baja el nivel freático, reduce la erosión y mejora el rendimiento. El problema: con los años los propietarios pierden los planos.'],
+ deteccion:['José Luciano','La excavación y las sondas son costosas; el GPR funciona en áreas pequeñas pero no escala. En las fotos aéreas se ven líneas paralelas: claras sobre la tubería y oscuras entre tuberías. Programar un avión tripulado justo en esa ventana es difícil y caro; un dron sí puede volar en el momento adecuado.'],
+ objetivo:['José Luciano','Estudios previos (Allred et al., 2018) ya mapearon drenes con dron, pero el GPS a bordo no tenía la precisión para encontrar físicamente las tuberías. Por eso se compara RTK contra WAAS. Regla práctica: la precisión vertical es más o menos la mitad de la horizontal. Hacer 10 excavaciones con WAAS y 10 con RTK. Luego paso la palabra a Julián Camilo.'],
+ sitio:['Julián Camilo','La finca está cerca de Mount Gilead, en el centro-norte de Ohio (40,606° N, 82,675° O). Suelos franco limosos Amanda, Bennington, Centerburg y Condit. Señalar la zona 1 (sin mapa) y la zona 2 (con mapa), que permite comparar lo que ve el dron con lo que realmente se instaló.'],
+ equipo:['Julián Camilo','El eBee Plus vuela solo con un plan precargado; el piloto supervisa. Con RTK la cámara recibe 1,5 cm + 2 ppm; sin RTK, el GPS con WAAS da menos de 3 m. Solo la S.O.D.A. trabaja con RTK; las imágenes térmicas se alinean usando el resultado RTK como referencia. También se probó la multiespectral Parrot Sequoia.'],
+ georref:['Julián Camilo','Con pocos vuelos los GCP pueden convenir; con muchos vuelos su costo supera al de RTK/PPK. Flujo: estaciones CORS → servidor NTRIP → portátil por internet celular → dron por radio. De los cinco estados con más drenaje, solo Illinois no tiene red CORS pública gratuita.'],
+ vuelo:['Julián Camilo','Pulsar “Volar la misión”. El dron despega, da vueltas a la altura del patrón (ahí se calibra la térmica) y empieza las pasadas. El LiDAR de referencia viene del portal abierto de Ohio (Leica ALS50, 2006). Paso la palabra a José Luciano para los resultados.'],
+ productos:['José Luciano','El ortomosaico es la imagen 2D corregida (se ven hasta los residuos de cosecha N–S); el MDS es el suelo y los objetos en 3D; el MDT es su versión suavizada y sirve para curvas de nivel. Comparado con el LiDAR (Fig. 9), las curvas casi no se cruzan dentro del lote.'],
+ comparar:['José Luciano','Señalar los faros derechos de los cuatro vehículos (1 a 4). En la térmica con WAAS aparecen 6,2 m al sur. Una tubería mide unos centímetros: con 6 m de error es imposible excavar en el punto correcto.'],
+ diagnostico:['José Luciano','La térmica no mide humedad directamente: muestra diferencias de temperatura radiada, que reflejan humedad. En la zona 1 aparecen tejas de arcilla puestas a mano a principios del siglo XX, antes de la I Guerra Mundial. En la zona 2, las zonas oscuras indican fallas: pulsar “Ir a la coordenada RTK” y luego “Ver el reventón en campo”. Paso la palabra a Julián Camilo.'],
+ conclusiones:['Julián Camilo','Revelar las cuatro conclusiones una por una. Recalcar que la tecnología no reemplaza la verificación en campo: para replantear la tubería se necesita también un equipo RTK de topografía en tierra.'],
+ limites:['Julián Camilo','Cerrar con una mirada crítica. En el Valle el drenaje entubado es poco común: unas 15.000 ha, cerca del 8 % del área de caña (Cenicaña, 1995); predomina el drenaje superficial. Donde existe, el método serviría para encontrarlo y revisar si funciona, aunque los tubos van más hondos y más separados que en Ohio. Mencionar que en la siguiente presentación se expone la idea de negocio basada en este artículo.'],
+ kahoot:['Los dos','Antes de llegar aquí, inicien el juego en Kahoot y escriban el PIN en el recuadro. Den unos segundos para que todos entren.'],
+ gracias:['Los dos','Dejar visible mientras se abre el espacio de preguntas (≈1 minuto).']
+};
+let notesOn=false;
+function showNotes(){const n=NOTES[scenes[cur].id],e=$('#notes');e.classList.toggle('show',notesOn&&!!n);$('#notesBtn').classList.toggle('on',notesOn);if(n){e.innerHTML='';const b=document.createElement('b');b.textContent=n[0]+': ';e.append(b,document.createTextNode(n[1]))}}
+$('#notesBtn').onclick=()=>{notesOn=!notesOn;showNotes()};
+
+/* navegación */
+const deck=$('#deck'),scenes=$$('.scene');let cur=0;
+$('#dots').innerHTML=scenes.map((s,i)=>`<button class="dot" data-i="${i}" aria-label="${s.dataset.t}"><i></i></button>`).join('');
+let lastP='';$('#menu').innerHTML=scenes.map((s,i)=>{const p=s.dataset.p,h=p!==lastP?`<h4>${p}</h4>`:'';lastP=p;return h+`<button class="item" data-i="${i}"><b>${i+1}</b>${s.dataset.t}</button>`}).join('');
+function go(i){i=Math.max(0,Math.min(scenes.length-1,i));scenes[i].scrollIntoView({behavior:RM.matches?'auto':'smooth',inline:'start',block:'nearest'})}
+function setCur(i){cur=i;$$('.dot').forEach((d,j)=>d.classList.toggle('on',j===i));$$('#menu .item').forEach(d=>d.classList.toggle('on',+d.dataset.i===i));
+ const d=$$('.dot')[i];d&&d.scrollIntoView({block:'nearest',inline:'nearest'});try{history.replaceState(null,'','#'+scenes[i].id)}catch(e){}showNotes()}
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)setCur(scenes.indexOf(e.target))}),{root:deck,threshold:.6});
+scenes.forEach(s=>io.observe(s));
+$('#dots').addEventListener('click',e=>{const b=e.target.closest('.dot');b&&go(+b.dataset.i)});
+const menu=on=>{$('#menu').classList.toggle('show',on);$('#menuBtn').classList.toggle('on',on)};
+$('#menu').addEventListener('click',e=>{const b=e.target.closest('.item');if(b){go(+b.dataset.i);menu(false)}});
+$('#menuBtn').onclick=e=>{e.stopPropagation();menu(!$('#menu').classList.contains('show'))};
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(+g.dataset.go)}if(!e.target.closest('#menu')&&!e.target.closest('#menuBtn'))menu(false)});
+$('#prev').onclick=()=>go(cur-1);$('#next').onclick=()=>go(cur+1);
+document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select'))return;
+ if(['ArrowRight','PageDown'].includes(e.key)){e.preventDefault();go(cur+1)}else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();go(cur-1)}
+ else if(e.key==='n'||e.key==='N'){notesOn=!notesOn;showNotes()}else if(e.key==='Escape'){menu(false);notesOn=false;showNotes()}});
+$('#fsBtn').onclick=async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch(e){toast('Este visor no permite pantalla completa; usa la del navegador.')}};
+const fromHash=()=>{const i=scenes.findIndex(s=>'#'+s.id===location.hash);if(i>0)scenes[i].scrollIntoView({inline:'start',block:'nearest'});return Math.max(0,i)};
+addEventListener('hashchange',fromHash);
+
+/* cronómetro (meta 15 min) */
+let t0=0,acc=0,run=false,tk;
+const showClock=()=>{const s=Math.floor((acc+(run?Date.now()-t0:0))/1000),c=$('#clock');c.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');c.classList.toggle('warn',s>=780&&s<900);c.classList.toggle('over',s>=900)};
+$('#clockBtn').onclick=()=>{if(run){acc+=Date.now()-t0;run=false;clearInterval(tk)}else{t0=Date.now();run=true;tk=setInterval(showClock,500)}
+ $('#clockIco').innerHTML=run?'<path d="M8 5v14M16 5v14"/>':'<path d="M7 5v14l11-7z"/>';$('#clockBtn').classList.toggle('on',run);showClock()};
+$('#clockReset').onclick=()=>{acc=0;t0=Date.now();showClock()};
+
+/* portada: escena del lote */
+{const P=[110,260,410,560,710,860],VX=450,VY=196,top=232,sur=300;let h='';
+ h+=`<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BDEBD5"/><stop offset="1" stop-color="#F1FBF6"/></linearGradient>
+ <linearGradient id="soil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7B5A3B"/><stop offset="1" stop-color="#4C3624"/></linearGradient>
+ <linearGradient id="wet" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3B6E8C" stop-opacity=".25"/><stop offset="1" stop-color="#2C5670" stop-opacity=".75"/></linearGradient>
+ <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3DDC9C" stop-opacity=".5"/><stop offset="1" stop-color="#3DDC9C" stop-opacity=".04"/></linearGradient>
+ <radialGradient id="grav" cx=".5" cy=".5" r=".5"><stop offset=".55" stop-color="#9C8A70"/><stop offset="1" stop-color="#9C8A70" stop-opacity="0"/></radialGradient>
+ <clipPath id="below"><rect x="0" y="${sur}" width="900" height="300"/></clipPath></defs>`;
+ h+=`<rect width="900" height="540" fill="url(#sky)"/><circle cx="790" cy="70" r="38" fill="#FFE3A3" opacity=".8"/>`;
+ seed=5;for(let x=-10;x<930;x+=22){const r=14+rnd()*14;h+=`<circle cx="${x}" cy="${top-4-r*.4}" r="${r}" fill="#6FAE80" opacity=".75"/>`}
+ for(let x=0;x<930;x+=30){const r=10+rnd()*10;h+=`<circle cx="${x}" cy="${top-2}" r="${r}" fill="#3F8F5A"/>`}
+ h+=`<polygon points="0,${top} 900,${top} 900,${sur} 0,${sur}" fill="#A07D55"/>`;
+ P.forEach(x=>{const tx=VX+(x-VX)*.22;h+=`<polygon points="${tx-5},${top} ${tx+5},${top} ${x+26},${sur} ${x-26},${sur}" fill="#D9BC8C" opacity=".75"/>`});
+ for(let x=-400;x<=1300;x+=26){const tx=VX+(x-VX)*.22;h+=`<line x1="${tx}" y1="${top}" x2="${x}" y2="${sur}" stroke="#C7A577" stroke-width=".8" opacity=".55"/>`}
+ h+=`<rect y="${sur}" width="900" height="240" fill="url(#soil)"/><rect y="${sur}" width="900" height="6" fill="#5E432C"/>`;
+ let wt=`M0 ${sur+105}`;for(let i=0;i<P.length;i++){const x=P[i],m=i?(P[i-1]+x)/2:x-75;wt+=` Q ${m} ${sur+62} ${x} ${sur+104}`}wt+=` L900 ${sur+70}`;
+ h+=`<path d="${wt} L900 540 L0 540 Z" fill="url(#wet)" clip-path="url(#below)"/><path d="${wt}" fill="none" stroke="#9AD3EE" stroke-width="2.2" stroke-dasharray="7 6"/>`;
+ seed=9;for(let i=0;i<70;i++)h+=`<circle cx="${rnd()*900}" cy="${sur+10+rnd()*220}" r="${1+rnd()*2}" fill="#3A2A1C" opacity=".5"/>`;
+ P.forEach(x=>{h+=`<circle cx="${x}" cy="${sur+92}" r="24" fill="url(#grav)"/><circle cx="${x}" cy="${sur+92}" r="13" fill="#2B3330" stroke="#E9F4EF" stroke-width="3"/><circle cx="${x}" cy="${sur+92}" r="6" fill="#6FC3E8"/>`;
+  for(let k=-1;k<=1;k+=2)h+=`<path d="M${x+k*44} ${sur+70} q${-k*10} 8 ${-k*22} 16" fill="none" stroke="#9AD3EE" stroke-width="2" marker-end="" opacity=".9"/>`});
+ h+=`<text x="${P[0]+22}" y="${sur+135}" style="fill:#F2F6F3;font-size:15px;font-weight:600">tubería de drenaje</text><text x="${P[2]-60}" y="${sur+56}" style="fill:#DDF1FA;font-size:14px">nivel freático</text>`;
+ h+=`<g transform="translate(770,${top+4})"><use href="#cors" x="-30" y="-80" width="60" height="100"/></g><text x="790" y="${top-92}" style="fill:#055C3C;font-size:14px;font-weight:600">estación CORS</text>`;
+ h+=`<g fill="none" stroke="#18A870" stroke-width="2" opacity=".8"><path d="M742 ${top-86} q-16 -14 0 -30"/><path d="M732 ${top-92} q-24 -10 0 -40"/></g>`;
+ h+=`<g class="drone"><path d="M-46 128 L-120 ${top+30} L120 ${top+30} L46 128 Z" fill="url(#beam)"/><g transform="translate(0,104) scale(.5)"><use href="#ebee" x="-120" y="-50" width="240" height="100"/></g><text x="-26" y="70" style="fill:#055C3C;font-size:13px;font-weight:600">eBee Plus</text></g>`;
+ $('#hero').innerHTML=h}
+
+/* 1 lote después de la lluvia */
+const cv=$('#field');let camMode='vis';const NX=300,NY=200,B=14;
+seed=11;const noise=Array.from({length:NX*NY},()=>rnd());
+const low=Array.from({length:NX*NY},(_,i)=>{const x=i%NX,y=(i/NX)|0;return .5+.5*Math.sin(x/44+1.3)*Math.cos(y/31)});
+const res=Array.from({length:NX},()=>rnd());
+seed=21;const trees=Array.from({length:46},(_,i)=>{const side=i%3;return side===0?[rnd()*NX,rnd()*B*.9,5+rnd()*5]:side===1?[rnd()*B*.9,rnd()*NY,5+rnd()*5]:[NX-rnd()*B*.9,rnd()*NY,4+rnd()*5]});
+const SP=15,MPX=.85;
+function dist(x){const m=((x-B)*MPX+7)%SP;return Math.min(m,SP-m)}
+function drawField(){if(!cv.clientWidth)return;cv.width=NX;cv.height=NY;const c=cv.getContext('2d'),im=c.createImageData(NX,NY),d=+$('#days').value,till=$('#till').checked;
+ for(let y=0;y<NY;y++)for(let x=0;x<NX;x++){const i=y*NX+x;let r,g,b;
+  if(x<B||y<B||x>=NX-B||y>=NY-B){const n=noise[i];r=70+30*n;g=120+30*n;b=60+20*n;if(camMode==='tir'){const t=.35+.1*n;r=40+215*t*1.2;g=10+60*t;b=110}im.data.set([r,g,b,255],i*4);continue}
+  const dd=dist(x),near=Math.exp(-(dd*dd)/5);
+  let w=1-d/4.2+.16*low[i]-near*Math.max(0,Math.min(1,d/1.2))*(d<4?.55:.55*Math.max(0,1-(d-4)/2));
+  if(till)w+=.13*Math.sin((x*.55+y*.18));
+  w=Math.max(0,Math.min(1,w+.07*(noise[i]-.5)));
+  const rs=(x%3===0?.06:0)*(res[x]-.3);
+  if(camMode==='vis'){r=205-125*w+40*rs;g=172-110*w+34*rs;b=122-65*w+20*rs}else{const t=1-w;r=40+215*Math.min(1,t*1.4);g=10+200*Math.max(0,t-.45)*1.8;b=90+120*Math.max(0,.5-t)}
+  im.data.set([r,g,b,255],i*4)}
+ c.putImageData(im,0,0);
+ trees.forEach(([x,y,r])=>{c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=camMode==='vis'?'#2F6B3E':'#5a1f7a';c.fill();c.beginPath();c.arc(x-r*.3,y-r*.3,r*.5,0,7);c.fillStyle=camMode==='vis'?'#4C8F55':'#7a2f8a';c.fill()});
+ c.fillStyle=camMode==='vis'?'#CBBFA8':'#C25A3A';c.fillRect(NX*.62,NY-B,18,B);
+ if($('#showP').checked){c.strokeStyle='rgba(61,220,156,.95)';c.lineWidth=1;for(let x=B;x<NX-B;x++){if(dist(x)<MPX/2){c.beginPath();c.moveTo(x+.5,B);c.lineTo(x+.5,NY-B);c.stroke()}}}
+ $('#daysV').textContent=d===1?'1 día':fmt(d,d%1?2:0)+' días';
+ $('#fieldV').innerHTML=d<.75?'<b>Todo está húmedo y oscuro:</b> todavía no se ve nada.':d<=3.25?'<b>La ventana ideal:</b> sobre las tuberías el suelo ya se secó y aparecen las líneas paralelas.':'<b>Llegaron tarde:</b> todo el lote se secó y las líneas desaparecen.'}
+$('#days').addEventListener('input',drawField);$('#till').addEventListener('change',drawField);$('#showP').addEventListener('change',drawField);
+$('#cam').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;camMode=b.dataset.v;$$('#cam button').forEach(x=>x.classList.toggle('on',x===b));drawField()});
+watch(cv,drawField);
+
+/* 2 perfil del suelo */
+const PR=$('#prof');let imp='sin';
+function drawProf(){const W=PR.clientWidth,H=PR.clientHeight;if(!W)return;const sur=H*.22,con=imp==='con',pipes=[W*.2,W*.5,W*.8],py=H*.72;let h='';
+ h+=`<rect width="${W}" height="${sur}" fill="#D6F1E3"/><rect y="${sur}" width="${W}" height="${H-sur}" fill="#7B5A3B"/>`;
+ let wt;if(con){wt=`M0 ${py-10}`;pipes.forEach((x,i)=>{const m=i?(pipes[i-1]+x)/2:x-W*.15;wt+=` Q${m} ${py-H*.16} ${x} ${py-2}`});wt+=` Q${W*.95} ${py-H*.16} ${W} ${py-H*.12}`}else wt=`M0 ${sur+H*.07} Q${W*.25} ${sur+H*.04} ${W*.5} ${sur+H*.07} T${W} ${sur+H*.06}`;
+ h+=`<path d="${wt} L${W} ${H} L0 ${H}Z" fill="#2F6A8A" opacity=".6"/><path d="${wt}" fill="none" stroke="#9AD3EE" stroke-width="2.5" stroke-dasharray="7 6"/>`;
+ for(let i=0;i<7;i++){const x=W*(.08+i*.14),hh=con?H*.34:H*.12;h+=`<path d="M${x} ${sur} q-6 ${hh*.5} -2 ${hh} M${x} ${sur} q6 ${hh*.6} 3 ${hh*.9} M${x} ${sur} q0 ${hh*.7} 0 ${hh*1.05}" fill="none" stroke="#E6D4B4" stroke-width="1.6" opacity=".85"/>`;
+  const ph=con?34:16,col=con?'#2F9E5A':'#9DAA4A';h+=`<path d="M${x} ${sur} q-10 -${ph*.6} -14 -${ph} M${x} ${sur} q8 -${ph*.7} 13 -${ph*.9} M${x} ${sur} l0 -${ph*1.1}" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round"/>`}
+ if(!con)h+=`<ellipse cx="${W*.35}" cy="${sur}" rx="${W*.09}" ry="5" fill="#6FC3E8" opacity=".8"/><ellipse cx="${W*.74}" cy="${sur}" rx="${W*.06}" ry="4" fill="#6FC3E8" opacity=".8"/>`;
+ if(con)pipes.forEach(x=>h+=`<circle cx="${x}" cy="${py}" r="11" fill="#2B3330" stroke="#E9F4EF" stroke-width="3"/><circle cx="${x}" cy="${py}" r="5" fill="#6FC3E8"/>`);
+ h+=`<text x="12" y="${H-12}" style="fill:#F2F6F3;font-weight:600">${con?'nivel freático bajo: raíces profundas':'nivel freático alto: raíces ahogadas'}</text>`;
+ PR.innerHTML=h;$('#impV').textContent=con?'Con tuberías el agua sobrante sale del perfil: el nivel freático baja y las raíces tienen aire para crecer.':'Sin drenaje el agua se acumula cerca de la superficie: charcos, raíces cortas y menos rendimiento. Dibujo ilustrativo.'}
+$('#impSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;imp=b.dataset.v;$$('#impSeg button').forEach(x=>x.classList.toggle('on',x===b));const m=imp==='map';$('#profWrap').hidden=m;$('#impMap').hidden=!m;$('#impV').hidden=m;if(!m)drawProf()});
+watch(PR,drawProf);
+
+/* 3 votación */
+const votes=[0,0,0,0];
+function drawVotes(){const tot=votes.reduce((a,b)=>a+b,0)||1;$$('#methods .vote').forEach((b,i)=>{b.querySelector('.vb i').style.width=votes[i]/tot*100+'%';b.querySelector('.vc').textContent=votes[i]+(votes[i]===1?' voto':' votos')})}
+$('#methods').addEventListener('click',e=>{const b=e.target.closest('.vote');if(!b)return;votes[$$('#methods .vote').indexOf(b)]++;drawVotes()});
+$('#voteR').onclick=()=>{votes.fill(0);drawVotes()};
+
+/* 4 simulador de excavación */
+const DIG=$('#dig');let gps='waas',holes=[],tries=0,hits=0;
+const SIG={waas:3/2.45,rtk:.03/2.45},R95={waas:3,rtk:.03},SPAN=8;
+function drawDig(){const W=DIG.clientWidth,H=DIG.clientHeight;if(!W)return;const s=Math.min(W,H)/SPAN,ox=W/2,oy=H/2,X=m=>ox+m*s,Y=m=>oy+m*s;
+ let h=`<rect x="0" y="0" width="${W}" height="${H}" rx="10" style="fill:#94714D"/>`;
+ for(let x=0;x<W;x+=7)h+=`<line x1="${x}" x2="${x+3}" y1="0" y2="${H}" style="stroke:rgba(230,205,160,.18);stroke-width:1.5"/>`;
+ h+=`<rect x="${X(-.05)}" y="0" width="${Math.max(3,.1*s)}" height="${H}" style="fill:#3DDC9C"/>`;
+ h+=`<circle cx="${ox}" cy="${oy}" r="${Math.max(3,R95[gps]*s)}" style="fill:rgba(255,185,62,.14);stroke:#FFB93E;stroke-width:2;stroke-dasharray:6 5"/>`;
+ h+=`<path d="M${ox-9} ${oy}h18M${ox} ${oy-9}v18" style="stroke:#fff;stroke-width:2.5"/>`;
+ holes.forEach(p=>{h+=`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${Math.max(5,.15*s)}" style="fill:${p.ok?'#3DDC9C':'#33261A'};stroke:${p.ok?'#fff':'#F2E3CF'};stroke-width:2"/>`});
+ h+=`<text x="12" y="${H-12}" style="fill:#F2E3CF">1 m</text><line x1="12" x2="${12+s}" y1="${H-28}" y2="${H-28}" style="stroke:#F2E3CF;stroke-width:3"/>`;
+ h+=`<text x="${W-12}" y="22" text-anchor="end" style="fill:#F2E3CF">círculo: 95 % de los puntos</text>`;
+ DIG.innerHTML=h}
+function dig(n){for(let k=0;k<n;k++){const x=gauss()*SIG[gps],y=gauss()*SIG[gps],ok=Math.abs(x)<=.05+.15;holes.push({x,y,ok});tries++;if(ok)hits++}
+ $('#hit').textContent=hits;$('#tries').textContent=tries;const pc=tries?fmt(100*hits/tries):0;
+ $('#digV').innerHTML=gps==='waas'?`Con WAAS la mayoría de huecos cae lejos: la tubería mide 10 cm y el error llega a 3 m. <b>${pc} % de aciertos.</b>`:`Con RTK los huecos caen encima de la tubería. <b>${pc} % de aciertos.</b>`;drawDig()}
+$('#dig1').onclick=()=>dig(1);$('#dig10').onclick=()=>dig(10);
+$('#digR').onclick=()=>{holes=[];tries=0;hits=0;$('#hit').textContent=0;$('#tries').textContent=0;$('#digV').textContent='Elijan un sistema y excaven donde el mapa dice que está la tubería.';drawDig()};
+$('#gps').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;gps=b.dataset.v;$$('#gps button').forEach(x=>x.classList.toggle('on',x===b));$('#digR').click()});
+watch(DIG,drawDig);
+
+/* 6 arma el dron */
+const EB=$('#ebeeFig');let part=0,pay='soda';
+const PARTS=[
+ {n:'Ala de espuma',x:-70,y:12,s:[['Envergadura','110 cm'],['Peso total','1,1 kg'],['Lanzamiento','a mano'],['Cobertura máxima','40 km²']],d:'Ala fija: planea, gasta poca batería y cubre áreas grandes, a diferencia de un dron de hélices.'},
+ {n:'Cámara',x:30,y:22,s:null},
+ {n:'Receptor RTK/PPK',x:-34,y:2,s:[['Precisión con RTK','1,5 cm + 2 ppm'],['Sin RTK (WAAS)','< 3 m el 95 % del tiempo'],['Costo de la opción','US$ 5.500']],d:'Recibe las correcciones de la red CORS y le pasa a la cámara una posición de centímetros.'},
+ {n:'Motor y hélice',x:0,y:44,s:[['Velocidad','40–110 km/h'],['Batería','59 min de vuelo'],['Radio','3 km (hasta 8 km)']],d:'Hélice trasera de empuje. El piloto solo supervisa: el dron despega, vuela y aterriza solo con el plan precargado.'},
+ {n:'Piloto automático',x:0,y:-28,s:[['Software de vuelo','eMotion 3'],['Altura de la misión','120 m'],['Solape','85 % frontal · 70 % lateral']],d:'Sigue el plan de vuelo cargado desde el portátil de campo.'}
+];
+const CAM={soda:{n:'Cámara S.O.D.A. (visible)',s:[['Tipo','RGB, alta resolución'],['Compatible con RTK','sí, la única'],['Producto','ortomosaico, MDS y MDT']],d:'Es la única cámara del eBee Plus que trabaja con RTK. Sus resultados sirven de referencia para alinear las demás.'},
+ tir:{n:'Cámara thermoMAP (térmica)',s:[['Sensor','640 × 512 px'],['Resolución en suelo','14 cm/px a 75 m'],['Resolución térmica','0,1 °C'],['Peso','134 g']],d:'Mide temperatura radiada. Se calibra sola en vuelo y se alinea con la S.O.D.A. porque no trabaja con RTK.'}};
+function drawEb(){const W=EB.clientWidth,H=EB.clientHeight;if(!W)return;const sc=Math.min(W/250,H/110),cx=W/2,cy=H/2+6;
+ let h=`<g transform="translate(${cx},${cy}) scale(${sc})"><use href="#ebee" x="-120" y="-50" width="240" height="100"/>`;
+ if(pay==='tir')h+=`<circle cx="0" cy="8" r="5" fill="#7A2F8A" stroke="#FFB93E" stroke-width="1.2"/>`;
+ PARTS.forEach((p,i)=>{h+=`<g class="hs ${i===part?'on':''}" data-i="${i}" transform="translate(${p.x},${p.y-14}) scale(${1/sc})"><circle class="r" r="14"/><text y="5" text-anchor="middle">${i+1}</text></g>`});
+ h+='</g>';EB.innerHTML=h;
+ const p=PARTS[part],info=part===1?CAM[pay]:p;$('#partT').textContent=(part+1)+'. '+(part===1?info.n:p.n);
+ $('#partI').innerHTML=`<p style="font-size:16px"></p>`+info.s.map(()=>`<div class="spec"><span></span><b></b></div>`).join('');
+ $('#partI p').textContent=info.d;$$('#partI .spec').forEach((r,i)=>{r.children[0].textContent=info.s[i][0];r.children[1].textContent=info.s[i][1]})}
+EB.addEventListener('click',e=>{const g=e.target.closest('.hs');if(g){part=+g.dataset.i;drawEb()}});
+$('#payload').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pay=b.dataset.v;part=1;$$('#payload button').forEach(x=>x.classList.toggle('on',x===b));drawEb()});
+watch(EB,drawEb);
+
+/* 7 georreferenciación */
+const OPT=[
+ ['GCP','Puntos de control','Puntos de control en tierra','Se marcan y miden puntos en el lote antes de volar; el software ajusta las fotos a ellos. El fabricante Propeller recomienda al menos 10 por campo. Con muchos vuelos, ponerlos cuesta más que un dron RTK.'],
+ ['PPK','Corrección posterior','Cinemático posprocesado','El dron guarda sus posiciones y después se corrigen con los datos de una estación base a menos de 30 km. No necesita puntos de control ni conexión en vuelo.'],
+ ['RTK','Corrección en vuelo','Cinemático en tiempo real','El dron recibe correcciones mientras vuela y cada foto sale con su coordenada exacta. Elimina los puntos de control, pero necesita un enlace de datos estable. Fue el que usó el estudio.'],
+ ['WAAS','GPS estándar','GPS con corrección satelital','Es el GPS normal del piloto automático: no cuesta nada extra, pero su error es de metros (menos de 3 m el 95 % del tiempo).']];
+let optI=2;
+$('#opts').innerHTML=OPT.map((o,i)=>`<button class="opt ${i===optI?'on':''}" data-i="${i}"><b>${o[0]}</b><span>${o[1]}</span></button>`).join('');
+function setOpt(i){optI=i;$$('#opts .opt').forEach((b,j)=>b.classList.toggle('on',j===i));$('#optT').textContent=OPT[i][0]+' · '+OPT[i][2];$('#optD').textContent=OPT[i][3]}
+$('#opts').addEventListener('click',e=>{const b=e.target.closest('.opt');b&&setOpt(+b.dataset.i)});setOpt(2);
+const FL=$('#flow');let flowAnim;
+function drawFlow(){const W=FL.clientWidth,H=FL.clientHeight;if(!W)return;const n=[['Red CORS','antenas fijas'],['Servidor NTRIP','base virtual'],['Portátil','internet celular'],['Dron','radio']];
+ const xs=n.map((_,i)=>W*(.12+.76*i/3)),y=H*.4,r=Math.min(34,W/13);
+ let h=`<path d="M${xs[0]} ${y} L${xs[3]} ${y}" style="stroke:var(--accent);stroke-width:3;stroke-dasharray:2 7;stroke-linecap:round;fill:none"/>`;
+ const art=[
+  `<use href="#cors" x="-17" y="-34" width="34" height="56"/>`,
+  `<rect x="-14" y="-16" width="28" height="9" rx="2" fill="#2B3330"/><rect x="-14" y="-5" width="28" height="9" rx="2" fill="#2B3330"/><rect x="-14" y="6" width="28" height="9" rx="2" fill="#2B3330"/><circle cx="9" cy="-11.5" r="1.6" fill="#3DDC9C"/><circle cx="9" cy="-.5" r="1.6" fill="#3DDC9C"/><circle cx="9" cy="10.5" r="1.6" fill="#FFB93E"/>`,
+  `<rect x="-15" y="-12" width="30" height="19" rx="2" fill="#2B3330"/><rect x="-12" y="-9" width="24" height="13" fill="#7FD9B0"/><path d="M-12 1 L-4 -4 L3 0 L12 -6" stroke="#055C3C" stroke-width="1.4" fill="none"/><path d="M-19 9 h38 l-3 4 h-32z" fill="#56625C"/>`,
+  `<use href="#ebee" x="-26" y="-11" width="52" height="22"/>`];
+ n.forEach((t,i)=>{h+=`<g transform="translate(${xs[i]},${y})"><circle r="${r}" style="fill:var(--panel);stroke:var(--accent);stroke-width:2"/>${art[i]}</g>`;
+  h+=`<text x="${xs[i]}" y="${y+r+20}" text-anchor="middle" style="fill:var(--ink);font-weight:600">${t[0]}</text>`;if(W>460)h+=`<text x="${xs[i]}" y="${y+r+38}" text-anchor="middle">${t[1]}</text>`});
+ h+=`<circle id="pk" r="7" cx="${xs[0]}" cy="${y}" style="fill:var(--amber);stroke:var(--panel);stroke-width:2"/>`;
+ FL.innerHTML=h;cancelAnimationFrame(flowAnim);if(RM.matches)return;const pk=$('#pk'),t0=performance.now();
+ const step=t=>{const p=((t-t0)/2600)%1;pk.setAttribute('cx',xs[0]+(xs[3]-xs[0])*p);flowAnim=requestAnimationFrame(step)};flowAnim=requestAnimationFrame(step)}
+watch(FL,drawFlow);
+
+/* 8 plan de vuelo */
+const PL=$('#plan');let flyAnim=null;
+function drawPlan(){cancelAnimationFrame(flyAnim);flyAnim=null;const W=PL.clientWidth,H=PL.clientHeight;if(!W)return;const side=+$('#side').value,front=+$('#front').value;$('#sideV').textContent=side+' %';$('#frontV').textContent=front+' %';
+ const pad=26,fw=W-2*pad,fh=H-2*pad,foot=fw*.2,sp=foot*(1-side/100),lines=Math.max(2,Math.ceil(fw/sp)+1),step=foot*.66*(1-front/100),shots=Math.max(2,Math.floor(fh/step)+1);
+ let h=`<rect x="${pad}" y="${pad}" width="${fw}" height="${fh}" rx="8" style="fill:#B58F63;opacity:.55"/>`,d='';
+ for(let x=pad;x<pad+fw;x+=6)h+=`<line x1="${x}" x2="${x}" y1="${pad}" y2="${pad+fh}" style="stroke:rgba(255,240,210,.25)"/>`;
+ for(let i=0;i<lines;i++){const x=pad+Math.min(fw,i*sp);d+=(i?'L':'M')+x+','+(i%2?pad+fh:pad)+'L'+x+','+(i%2?pad:pad+fh)}
+ h+=`<path id="route" d="${d}" style="fill:none;stroke:var(--strong);stroke-width:2;stroke-linejoin:round"/>`;
+ h+=`<g id="shots" style="fill:var(--strong)">`;for(let i=0;i<lines;i++){const x=pad+Math.min(fw,i*sp);for(let k=0;k<shots;k++)h+=`<circle cx="${x}" cy="${pad+k*step}" r="2.2"/>`}h+='</g>';
+ h+=`<rect id="foot" x="-999" width="${foot}" height="${foot*.66}" style="fill:rgba(61,220,156,.22);stroke:var(--mint);stroke-dasharray:4 4"/>`;
+ h+=`<g id="fly" transform="translate(-999,0)"><use href="#ebee" x="-30" y="-12.5" width="60" height="25"/></g>`;
+ PL.innerHTML=h;$('#planV').textContent=`${lines} pasadas y unas ${lines*shots} fotos en este dibujo. Más solape: más fotos y más tiempo, pero el software encuentra más puntos en común. Ilustrativo, no a escala.`;PL._f={foot}}
+function fly(){const r=$('#route');if(!r)return;if(flyAnim){drawPlan();return}const L=r.getTotalLength(),g=$('#fly'),ft=$('#foot'),f=PL._f.foot,dur=Math.min(16000,L*9),t0=performance.now();$('#shots').style.opacity=.25;
+ const st=t=>{const p=Math.min(1,(t-t0)/dur),a=r.getPointAtLength(p*L),b=r.getPointAtLength(Math.min(L,p*L+1)),ang=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI+90;
+  g.setAttribute('transform',`translate(${a.x},${a.y}) rotate(${ang})`);ft.setAttribute('x',a.x-f/2);ft.setAttribute('y',a.y-f*.33);
+  if(p<1)flyAnim=requestAnimationFrame(st);else{flyAnim=null;$('#shots').style.opacity=1;toast('Misión completa')}};flyAnim=requestAnimationFrame(st)}
+$('#flyBtn').onclick=()=>{if(RM.matches){toast('Animación desactivada por tu sistema');return}fly()};
+$('#side').addEventListener('input',drawPlan);$('#front').addEventListener('input',drawPlan);watch(PL,drawPlan);
+
+/* comparadores */
+$$('[data-cmp]').forEach(c=>c.querySelector('input').addEventListener('input',e=>c.style.setProperty('--x',e.target.value+'%')));
+
+/* 11 diagnóstico */
+const DX=[
+ {t:'La térmica deja ver las tejas de arcilla y la red de la zona 2',l:['La térmica no mide humedad: muestra diferencias de temperatura radiada, que reflejan diferencias de humedad.','Zona 1: aparecen segmentos irregulares de teja de arcilla puestos a mano a principios del siglo XX, antes de la I Guerra Mundial, para drenar puntos bajos.','Zona 2: los laterales y principales se ven en la térmica y coinciden con el mapa del contratista.','Las curvas de nivel del dron ayudan a encontrar tejas antiguas, que buscan los puntos bajos.']},
+ {t:'Un reventón ubicado con su coordenada exacta',l:['Las zonas oscuras sobre el mapa de instalación indican fallas de drenaje.','Se encontró un reventón en 40,6078° N, 82,6760° O.','También una tubería principal norte–sur que no funciona.','Pulsen “Ir a la coordenada RTK” y luego “Ver el reventón en campo”.']}
+];
+function setDx(i){const d=DX[i];$('#dxT').textContent=d.t;$('#dxL').innerHTML=d.l.map(x=>`<li><span>${x}</span></li>`).join('');$$('#dxSeg button').forEach((b,j)=>b.classList.toggle('on',j===i));$('#dx0').hidden=i!==0;$('#dx1').hidden=i!==1}
+$('#dxSeg').addEventListener('click',e=>{const b=e.target.closest('button');b&&setDx(+b.dataset.i)});setDx(0);
+const zMap=()=>{$('#zImg').src='img/fig12a.jpg';$('#zImg').alt='Mapa de la zona 2 con la coordenada del reventón';$('#zCap').textContent='Mapa de instalación de la zona 2 sobre el ortomosaico. Fuente: Freeland et al. (2019), Fig. 12a.'};
+$('#zGo').onclick=()=>{zMap();$('#zoom').classList.add('in')};
+$('#zBack').onclick=()=>{zMap();$('#zoom').classList.remove('in')};
+$('#zField').onclick=()=>{$('#zoom').classList.remove('in');$('#zImg').src='img/fig12b.jpg';$('#zImg').alt='Foto del reventón en el campo';$('#zCap').textContent='El reventón en el campo, encontrado con la coordenada RTK. Fuente: Freeland et al. (2019), Fig. 12b.'};
+
+/* 12 conclusiones */
+const CC=[['01','El GPS WAAS no alcanza','Con errores de metros (6,2 m en el estudio) no se puede volver a encontrar una tubería enterrada.'],['02','El RTK es esencial','Proyecta las imágenes sobre coordenadas geodésicas sin necesidad de puntos de control.'],['03','Bajo costo, calidad de LiDAR','El levantamiento del dron con RTK fue comparable al LiDAR en elevación y en posición.'],['04','Diagnóstico de toda la red','Permite evaluar si el drenaje funciona y ubicar los tramos con fallas en áreas grandes.']];
+$('#cc').innerHTML=CC.map(c=>`<button class="rc"><span class="n">${c[0]}</span><h3>${c[1]}</h3><p class="m">${c[2]}</p><span class="hint">Toca para ver por qué</span></button>`).join('');
+$('#cc').addEventListener('click',e=>{const b=e.target.closest('.rc');b&&b.classList.toggle('open')});
+$('#ccAll').onclick=()=>{const all=$$('.rc').every(c=>c.classList.contains('open'));$$('.rc').forEach(c=>c.classList.toggle('open',!all));$('#ccAll').textContent=all?'Revelar todo':'Ocultar todo'};
+
+/* kahoot: PIN editable */
+const PIN=$('#pin');
+
+const pq=new URLSearchParams(location.search).get('pin');if(pq)PIN.value=pq;
+PIN.addEventListener('input',()=>{const d=PIN.value.replace(/\D/g,'').slice(0,10);PIN.value=d.length>3?d.slice(0,d.length-4)+' '+d.slice(-4):d;try{localStorage.setItem('kahootPin',PIN.value)}catch(e){}});
+PIN.addEventListener('keydown',e=>{if(e.key==='Enter')PIN.blur()});
+
+setCur(fromHash());
+}
+</script>
+</body>
+</html>
