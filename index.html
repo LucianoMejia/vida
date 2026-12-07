@@ -583,14 +583,10 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border:0;border-radiu
 
 <section class="scene" id="kahoot" data-t="Kahoot" data-p="Cierre">
  <div class="wrap" style="max-width:980px;justify-items:center;text-align:center">
-  <span class="tag">Concurso final en Kahoot</span>
-  <h2>Saquen el celular y entren a <span style="color:var(--accent-text)">kahoot.it</span></h2>
-  <div class="glass pinbox">
-   <span class="note" style="font-size:15px">PIN del juego</span>
-   <input id="pin" class="pin" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="12" value="0873 1692" placeholder="· · · · · ·" aria-label="PIN del juego de Kahoot">
-   <p class="note" id="pinNote">Escriban aquí el PIN que les da Kahoot al iniciar el juego. Toquen el número para cambiarlo.</p>
-  </div>
-  <div class="steps3"><div><b>1</b>Abran kahoot.it</div><div><b>2</b>Escriban el PIN</div><div><b>3</b>Pongan su nombre y jueguen</div></div>
+  <span class="tag">Concurso final</span>
+  <h1>¡Ahora jugaremos un Kahoot!</h1>
+  <p class="lead" style="font-size:clamp(18px,2vw,24px)">Saquen el celular y entren a <b style="color:var(--accent-text)">kahoot.it</b>. En un momento José Luciano comparte el PIN del juego en pantalla.</p>
+  <div class="steps3"><div><b>1</b>Abran kahoot.it</div><div><b>2</b>Esperen el PIN</div><div><b>3</b>Pongan su nombre y jueguen</div></div>
  </div>
 </section>
 
@@ -642,7 +638,7 @@ const NOTES={
  diagnostico:['José Luciano','La térmica no mide humedad directamente: muestra diferencias de temperatura radiada, que reflejan humedad. En la zona 1 aparecen tejas de arcilla puestas a mano a principios del siglo XX, antes de la I Guerra Mundial. En la zona 2, las zonas oscuras indican fallas: pulsar “Ir a la coordenada RTK” y luego “Ver el reventón en campo”. Paso la palabra a Julián Camilo.'],
  conclusiones:['Julián Camilo','Revelar las cuatro conclusiones una por una. Recalcar que la tecnología no reemplaza la verificación en campo: para replantear la tubería se necesita también un equipo RTK de topografía en tierra.'],
  limites:['Julián Camilo','Cerrar con una mirada crítica. En el Valle el drenaje entubado es poco común: unas 15.000 ha, cerca del 8 % del área de caña (Cenicaña, 1995); predomina el drenaje superficial. Donde existe, el método serviría para encontrarlo y revisar si funciona, aunque los tubos van más hondos y más separados que en Ohio. Mencionar que en la siguiente presentación se expone la idea de negocio basada en este artículo.'],
- kahoot:['Los dos','Antes de llegar aquí, inicien el juego en Kahoot y escriban el PIN en el recuadro. Den unos segundos para que todos entren.'],
+ kahoot:['José Luciano','Anunciar el Kahoot y pedir que abran kahoot.it. Luego José Luciano comparte la pantalla de Kahoot con el PIN y da unos segundos para que todos entren.'],
  gracias:['Los dos','Dejar visible mientras se abre el espacio de preguntas (≈1 minuto).']
 };
 let notesOn=false;
@@ -862,13 +858,6 @@ const CC=[['01','El GPS WAAS no alcanza','Con errores de metros (6,2 m en el est
 $('#cc').innerHTML=CC.map(c=>`<button class="rc"><span class="n">${c[0]}</span><h3>${c[1]}</h3><p class="m">${c[2]}</p><span class="hint">Toca para ver por qué</span></button>`).join('');
 $('#cc').addEventListener('click',e=>{const b=e.target.closest('.rc');b&&b.classList.toggle('open')});
 $('#ccAll').onclick=()=>{const all=$$('.rc').every(c=>c.classList.contains('open'));$$('.rc').forEach(c=>c.classList.toggle('open',!all));$('#ccAll').textContent=all?'Revelar todo':'Ocultar todo'};
-
-/* kahoot: PIN editable */
-const PIN=$('#pin');
-
-const pq=new URLSearchParams(location.search).get('pin');if(pq)PIN.value=pq;
-PIN.addEventListener('input',()=>{const d=PIN.value.replace(/\D/g,'').slice(0,10);PIN.value=d.length>3?d.slice(0,d.length-4)+' '+d.slice(-4):d;try{localStorage.setItem('kahootPin',PIN.value)}catch(e){}});
-PIN.addEventListener('keydown',e=>{if(e.key==='Enter')PIN.blur()});
 
 setCur(fromHash());
 }
